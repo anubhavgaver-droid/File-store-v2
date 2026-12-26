@@ -37,7 +37,7 @@ async def deliver(uid, payload):
         return await app.send_message(uid, sc("A delivery is already running. Wait or cancel it."))
     running[uid] = asyncio.Event()
     # run in the background so the Cancel button is handled while files are sending
-    task = asyncio.create_task(send_files(uid, doc["ids"], s))
+    task = asyncio.create_task(send_files(uid, doc["ids"], s, doc.get("chat", DB_CHANNEL)))
     tasks.add(task)
     task.add_done_callback(tasks.discard)
 
@@ -46,7 +46,7 @@ def sponsor_rows(s):
     return [[IB(s["sponsor_name"], url=s["sponsor"])]] if s["sponsor"] else []
 
 
-async def send_files(uid, ids, s):
+async def send_files(uid, ids, s, chat=DB_CHANNEL):
     stop, sent, wait = running[uid], [], None
     try:
         wait = await app.send_message(
@@ -55,7 +55,7 @@ async def send_files(uid, ids, s):
         for i in range(0, len(ids), 200):
             if stop.is_set():
                 break
-            for m in await safe(app.get_messages, DB_CHANNEL, ids[i:i + 200]):
+            for m in await safe(app.get_messages, chat, ids[i:i + 200]):
                 if stop.is_set():
                     break
                 if not m.empty:
