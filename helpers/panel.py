@@ -8,7 +8,7 @@ from helpers.utils import sc, btn
 # which panel page each typed setting returns to
 PAGE = dict(short_domain="verify", short_api="verify", tutorial="verify", min_wait="verify",
             t1="verify", t2="verify", t3="verify", img_verify="verify", img_fsub="fsub",
-            fsub_add="fsub", t_add="story", auto_delete="files", sponsor="files", web_url="files", log_channel="other",
+            fsub_add="fsub", t_add="story", auto_delete="files", sponsor="files", web_url="files", perm_format="files", perm_bot="files", log_channel="other",
             img_start="other", img_about="other", bc="main")
 
 
@@ -85,6 +85,8 @@ async def render(page):
                 [btn(f"Permanent link {onoff(s['permanent'])}", "g:permanent:files")],
                 [btn(f"Auto redirect {onoff(s['redirect'])}", "g:redirect:files")],
                 [btn(f"Web URL {'✅ custom' if s['web_url'] else '🌐 Render'}", "e:web_url")],
+                [btn(f"Link format {mark(s['perm_format'])}", "e:perm_format")],
+                [btn(f"Redirect bot {'@' + s['perm_bot'] if s['perm_bot'] else '🤖 running bot'}", "e:perm_bot")],
                 [btn(f"Sponsor channel {mark(s['sponsor'])}", "e:sponsor")],
                 [btn(f"Protect content {onoff(s['protect'])}", "g:protect:files")],
                 [btn(f"Auto link {onoff(s['auto_link'])}", "g:auto_link:files")]]
