@@ -13,7 +13,7 @@ from helpers.state import state, auto
 from helpers.verify import shorten, clean_domain
 from database import db
 
-VERSION = "1.0.0"
+VERSION = "1.1"
 
 ABOUT = sc("<b>About</b>\n\nVersion: {v}\nLibrary: Pyrofork\nLanguage: Python 3.11\nDatabase: MongoDB")
 
