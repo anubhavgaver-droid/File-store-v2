@@ -1,0 +1,73 @@
+import asyncio, re
+from pyrogram import Client, filters
+from pyrogram.types import ReplyKeyboardMarkup, ReplyKeyboardRemove
+from config import ADMINS, DB_CHANNEL
+from database import cfg
+from helpers.utils import sc, safe
+from helpers.links import make_link, store
+from helpers.state import state
+
+admin = filters.private & filters.user(ADMINS)
+
+
+KB = ReplyKeyboardMarkup([["✅ Done", "❌ Cancel"]], resize_keyboard=True)
+
+@Client.on_message(filters.command(["genlink", "batch", "custom", "cancel"]) & admin)
+async def modes(_, m):
+    cmd, uid = m.command[0], m.from_user.id
+    if cmd == "cancel":
+        state.pop(uid, None)
+        return await m.reply(sc("Cancelled."), reply_markup=ReplyKeyboardRemove())
+    state[uid] = {"mode": cmd, "ids": []}
+    text = {"genlink": "Send any file or message.",
+            "batch": "Forward the first message or send its link.",
+            "custom": "Send items one by one, then press Done."}[cmd]
+    await m.reply(sc(text), reply_markup=KB if cmd == "custom" else None)
+
+def source(m):
+    if m.forward_from_chat:
+        return m.forward_from_chat.id, m.forward_from_message_id
+    x = re.search(r"t\.me/(c/)?([\w]+)/(?:\d+/)?(\d+)", m.text or "")
+    if x:
+        chat = int("-100" + x[2]) if x[1] else x[2]
+        return chat, int(x[3])
+
+@Client.on_message(admin & ~filters.regex(r"^/"), group=1)
+async def inbox(_, m):
+    uid = m.from_user.id
+    st = state.get(uid)
+    mode = st["mode"] if st else None
+    if mode == "set":
+        return
+    if mode == "batch":
+        src = source(m)
+        if not src:
+            return await m.reply(sc("Forward from a channel or send a message link."))
+        if "first" not in st:
+            st["first"] = src
+            return await m.reply(sc("Now send the last message."))
+        (chat, a), (chat2, b) = st["first"], src
+        if chat != chat2 or abs(b - a) >= 1000:
+            return await m.reply(sc("Same channel only, 1000 messages maximum."))
+        state.pop(uid)
+        try:
+            ids = await store(chat, list(range(min(a, b), max(a, b) + 1)))
+        except Exception as e:
+            return await m.reply(sc("Failed. Make me admin there.") + f" ({type(e).__name__})")
+        return await m.reply(await make_link(ids) if ids else sc("No messages found."))
+    if mode == "custom":
+        if m.text == "❌ Cancel":
+            state.pop(uid)
+            return await m.reply(sc("Cancelled."), reply_markup=ReplyKeyboardRemove())
+        if m.text == "✅ Done":
+            await asyncio.sleep(2)
+            state.pop(uid)
+            ids = await store(m.chat.id, sorted(st["ids"]))
+            return await m.reply(await make_link(ids) if ids else sc("Nothing added."),
+                                 reply_markup=ReplyKeyboardRemove())
+        st["ids"].append(m.id)
+        return
+    if mode == "genlink" or (await cfg())["auto_link"]:
+        state.pop(uid, None)
+        c = await safe(m.copy, DB_CHANNEL)
+        await m.reply(await make_link([c.id]), quote=True)
