@@ -2,7 +2,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from config import MONGO_URL
 
 
-db = AsyncIOMotorClient(MONGO_URL).filestore
+db = AsyncIOMotorClient(MONGO_URL).filestorexx
 
 DEFAULTS = dict(fsub=[], request_mode=True, verify=False, steps=1, t1=360, t2=360, t3=1440, short_domain="",
                 short_api="", tutorial="", min_wait=40, auto_delete=0, protect=False,
