@@ -1,9 +1,12 @@
 import os
+from datetime import datetime
 
 from aiohttp import web
 from pyrogram import idle
 
 from client import app
+from helpers.utils import log, VERSION
+from helpers.verify import IST
 
 
 async def health(_):
@@ -21,6 +24,9 @@ async def main():
 
     await app.start()
     print("Bot started:", app.me.username, flush=True)
+    now = datetime.now(IST).strftime("%d-%m-%Y %I:%M:%S %p")
+    await log(f"#BotStart\n\nBot: {app.me.first_name} (@{app.me.username})\n"
+              f"Version: {VERSION}\nTime: {now}\nTime zone: Asia/Kolkata")
     await idle()
     await app.stop()
     await runner.cleanup()
