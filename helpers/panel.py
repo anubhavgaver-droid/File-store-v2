@@ -19,6 +19,11 @@ def home_kb(uid):
     return IM(rows)
 
 
+def home_text(user):
+    return sc("<b>Hello {n}!</b>\n\nI store files and share them with a permanent link.").format(
+        n=user.mention)
+
+
 def onoff(v):
     return "✅ on" if v else "❌ off"
 

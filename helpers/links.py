@@ -11,11 +11,12 @@ def encode(key):
 def decode(s):
     return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4)).decode()
 
-async def make_link(ids):
+async def make_link(ids, notify=True):
     key = secrets.token_hex(6)
     await db.links.insert_one({"_id": key, "ids": ids, "at": time.time()})
     link = f"https://t.me/{app.me.username}?start={encode(key)}"
-    await log(f"{sc('New link')} ({len(ids)}): {link}")
+    if notify:
+        await log(f"{sc('New link')} ({len(ids)}): {link}")
     return link
 
 async def store(chat, msg_ids):

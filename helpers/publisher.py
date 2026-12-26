@@ -13,7 +13,7 @@ async def publish():
     if not job.get("ids"):
         return
     t = await db.targets.find_one({"_id": job["t"]["_id"]})
-    link = await make_link(sorted(job["ids"]))
+    link = await make_link(sorted(job["ids"]), notify=False)
     new = {"a": job["a"], "b": job["b"], "n": len(job["ids"]), "link": link}
     buttons = t.get("buttons", [])
     post = t.get("post")
