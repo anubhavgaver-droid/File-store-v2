@@ -4,7 +4,8 @@ from pyrogram.types import ReplyKeyboardMarkup, ReplyKeyboardRemove
 from config import ADMINS, DB_CHANNEL
 from database import cfg
 from helpers.utils import sc, safe
-from helpers.links import make_link, store, admin_chat_id, existing
+from helpers.buttons import send_links
+from helpers.links import make_links, store, admin_chat_id, existing
 from helpers.state import state
 from plugins.premium import safe_input
 
@@ -58,7 +59,9 @@ async def inbox(_, m):
             ids = await existing(chat, list(range(min(a, b), max(a, b) + 1)))
         except Exception as e:
             return await m.reply(sc("Failed. Make me admin there.") + f" ({type(e).__name__})")
-        return await m.reply(await make_link(ids, chat=chat) if ids else sc("No messages found."))
+        if not ids:
+            return await m.reply(sc("No messages found."))
+        return await send_links(m, sc("✅ Batch link ready ({n} files).").format(n=len(ids)), await make_links(ids, chat=chat))
     if mode == "custom":
         if m.text == "❌ Cancel":
             state.pop(uid)
@@ -67,8 +70,10 @@ async def inbox(_, m):
             await asyncio.sleep(2)
             state.pop(uid)
             ids = await store(m.chat.id, sorted(st["ids"]))
-            return await m.reply(await make_link(ids) if ids else sc("Nothing added."),
-                                 reply_markup=ReplyKeyboardRemove())
+            if not ids:
+                return await m.reply(sc("Nothing added."), reply_markup=ReplyKeyboardRemove())
+            await m.reply(sc("Done."), reply_markup=ReplyKeyboardRemove())  # the reply keyboard goes away first
+            return await send_links(m, sc("✅ Custom link ready ({n} files).").format(n=len(ids)), await make_links(ids))
         st["ids"].append(m.id)
         return
     if mode == "genlink" or (await cfg())["auto_link"]:
@@ -76,8 +81,8 @@ async def inbox(_, m):
         if m.forward_from_chat and m.forward_from_message_id:
             try:  # serve straight from the source channel when possible
                 chat = await admin_chat_id(m.forward_from_chat.id)
-                return await m.reply(await make_link([m.forward_from_message_id], chat=chat), quote=True)
+                return await send_links(m, sc("✅ Link ready."), await make_links([m.forward_from_message_id], chat=chat), quote_reply=True)
             except Exception as e:
                 print("source:", e)
         c = await safe(m.copy, DB_CHANNEL)
-        await m.reply(await make_link([c.id]), quote=True)
+        await send_links(m, sc("✅ Link ready."), await make_links([c.id]), quote_reply=True)
