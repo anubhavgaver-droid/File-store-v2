@@ -1,4 +1,4 @@
-import asyncio, secrets, time
+import asyncio, re, secrets, time
 from datetime import datetime
 
 from pyrogram import Client, filters, StopPropagation
@@ -51,11 +51,13 @@ async def approve(order, how):
     return True
 
 
-async def try_auto(oid):
+async def try_auto(oid, utr=None):
     order = await db.orders.find_one({"_id": oid})
     if not order or order["status"] != "pending":
         return bool(order and order["status"] == "paid")
-    for mail in await find_payment(await cfg(), order["amount"], order["at"], order["at"] + ORDER_TIME + 120):
+    if order.get("contested") and not utr:
+        return False
+    for mail in await find_payment(await cfg(), order["amount"], order["at"], order["at"] + ORDER_TIME + 120, utr):
         try:
             await db.used.insert_one({"_id": mail, "order": oid})  # one payment, one order
         except Exception:
@@ -79,12 +81,14 @@ async def new_order(uid, days, price, auto):
     async with order_lock:
         # a buyer has one open order at a time
         await db.orders.update_many({"uid": uid, "status": "pending"}, {"$set": {"status": "cancelled"}})
-        # auto verify matches by amount, so one amount can be open for only one buyer
-        if auto and await db.orders.find_one({"amount": float(price), "status": "pending",
-                                              "at": {"$gt": time.time() - ORDER_TIME}}):
-            return None
         order = {"_id": "OD" + secrets.token_hex(4).upper(), "uid": uid, "days": days,
-                 "amount": float(price), "at": time.time(), "status": "pending"}
+                 "amount": float(price), "at": time.time(), "status": "pending", "contested": False}
+        # two open orders of the same amount: both buyers must prove payment with the UTR
+        same = {"amount": order["amount"], "status": {"$in": ["pending", "review"]},
+                "at": {"$gt": time.time() - ORDER_TIME}}
+        if auto and await db.orders.find_one(same):
+            await db.orders.update_many(same, {"$set": {"contested": True}})
+            order["contested"] = True
         await db.orders.insert_one(order)
         return order
 
@@ -130,8 +134,6 @@ async def handle(q):
             return await q.answer(sc("Plan not available."), show_alert=True)
         auto = bool(auto_ready(s))
         order = await new_order(uid, int(arg), price, auto)
-        if not order:
-            return await q.answer(sc("Another payment of this amount is in progress. Try again in a few minutes."), show_alert=True)
         await q.answer()
         oid = order["_id"]
         text = sc("<b>Secure payment</b>\n\nOrder: ") + f"<code>{oid}</code>" + sc("\nPay exactly: ") + \
@@ -160,6 +162,10 @@ async def handle(q):
             await q.answer()
             state[uid] = {"mode": "pm", "key": "shot", "order": arg}
             return await app.send_message(uid, sc("Send the payment screenshot now."))
+        if order.get("contested"):
+            await q.answer()
+            state[uid] = {"mode": "pm", "key": "utr", "order": arg}
+            return await app.send_message(uid, sc("Send the 12 digit UTR number of your payment."))
         await q.answer(sc("Checking payment..."))
         try:
             ok = await try_auto(arg)
@@ -230,6 +236,16 @@ async def read_input(m):
     uid, text = m.from_user.id, (m.text or "").strip()
     st = state[uid]
     key = st["key"]
+    if key == "utr":
+        if not re.fullmatch(r"\d{12}", text):
+            return await m.reply(sc("Send the 12 digit UTR number, or /cancel."))
+        state.pop(uid)
+        try:
+            ok = await try_auto(st["order"], text)
+        except Exception as e:
+            await log(f"Payment check error: {type(e).__name__}")
+            ok = False
+        return None if ok else await m.reply(sc("Payment not found. Press Verify to retry, or send a screenshot."))
     if key == "shot":
         if not m.photo:
             return await m.reply(sc("Send a photo of the payment."))

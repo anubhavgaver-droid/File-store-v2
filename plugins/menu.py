@@ -28,7 +28,7 @@ PRESETS = dict(
     min_wait=[("🚫 Off", 0), ("30 sec", 30), ("40 sec", 40), ("60 sec", 60)])
 LABELS = dict(t1="Step 1 access time", t2="Step 2 access time", t3="Step 3 access time",
               auto_delete="Auto delete", min_wait="Anti bypass")
-REMOVABLE = ("short_domain", "short_api", "tutorial", "log_channel", "sponsor",
+REMOVABLE = ("short_domain", "short_api", "tutorial", "log_channel", "sponsor", "web_url",
              "img_start", "img_verify", "img_fsub", "img_about")
 
 
