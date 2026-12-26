@@ -1,4 +1,4 @@
-import asyncio, random, secrets, time
+import asyncio, secrets, time
 from datetime import datetime
 
 from pyrogram import Client, filters, StopPropagation
@@ -14,6 +14,7 @@ from helpers.payments import upi_qr, find_payment, check_login
 
 ORDER_TIME = 15 * 60
 tasks = set()
+order_lock = asyncio.Lock()
 HINTS = dict(upi_id="Send your UPI ID.", upi_name="Send the payee name shown to users.",
              mail_user="Send the mail address.", mail_pass="Send the app password. It will be deleted.",
              mail_from="Send the exact sender address of the payment alert mails.",
@@ -54,7 +55,7 @@ async def try_auto(oid):
     order = await db.orders.find_one({"_id": oid})
     if not order or order["status"] != "pending":
         return bool(order and order["status"] == "paid")
-    for mail in await find_payment(await cfg(), order["amount"], order["at"]):
+    for mail in await find_payment(await cfg(), order["amount"], order["at"], order["at"] + ORDER_TIME + 120):
         try:
             await db.used.insert_one({"_id": mail, "order": oid})  # one payment, one order
         except Exception:
@@ -75,18 +76,17 @@ async def watch(oid):
 
 
 async def new_order(uid, days, price, auto):
-    amount = float(price)
-    if auto:  # unique paise tells payments apart
-        busy = [o["amount"] async for o in db.orders.find({"at": {"$gt": time.time() - 3600}})]
-        free = [round(price + p / 100, 2) for p in range(1, 100)]
-        free = [a for a in free if a not in busy]
-        if not free:
+    async with order_lock:
+        # a buyer has one open order at a time
+        await db.orders.update_many({"uid": uid, "status": "pending"}, {"$set": {"status": "cancelled"}})
+        # auto verify matches by amount, so one amount can be open for only one buyer
+        if auto and await db.orders.find_one({"amount": float(price), "status": "pending",
+                                              "at": {"$gt": time.time() - ORDER_TIME}}):
             return None
-        amount = random.choice(free)
-    order = {"_id": "OD" + secrets.token_hex(4).upper(), "uid": uid, "days": days,
-             "amount": amount, "at": time.time(), "status": "pending"}
-    await db.orders.insert_one(order)
-    return order
+        order = {"_id": "OD" + secrets.token_hex(4).upper(), "uid": uid, "days": days,
+                 "amount": float(price), "at": time.time(), "status": "pending"}
+        await db.orders.insert_one(order)
+        return order
 
 
 async def admin_page(s):
@@ -131,7 +131,7 @@ async def handle(q):
         auto = bool(auto_ready(s))
         order = await new_order(uid, int(arg), price, auto)
         if not order:
-            return await q.answer(sc("Busy, try again later."), show_alert=True)
+            return await q.answer(sc("Another payment of this amount is in progress. Try again in a few minutes."), show_alert=True)
         await q.answer()
         oid = order["_id"]
         text = sc("<b>Secure payment</b>\n\nOrder: ") + f"<code>{oid}</code>" + sc("\nPay exactly: ") + \
