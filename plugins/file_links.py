@@ -6,6 +6,7 @@ from database import cfg
 from helpers.utils import sc, safe
 from helpers.links import make_link, store, admin_chat_id, existing
 from helpers.state import state
+from plugins.premium import safe_input
 
 admin = filters.private & filters.user(ADMINS)
 
@@ -39,6 +40,8 @@ async def inbox(_, m):
     mode = st["mode"] if st else None
     if mode == "set":
         return
+    if mode == "pm":  # premium settings input, never turn it into a link
+        return await safe_input(m)
     if mode == "batch":
         src = source(m)
         if not src:

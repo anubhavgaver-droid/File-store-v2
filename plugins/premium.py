@@ -206,15 +206,24 @@ async def handle(q):
     await show(q, *await admin_page(await cfg()))
 
 
+# admin input arrives through file_links.inbox, this handler is for users' screenshots
 def waiting(_, __, m):
     st = state.get(m.from_user.id) if m.from_user else None
-    return bool(st and st["mode"] == "pm" and not (m.text or "").startswith("/"))
+    return bool(st and st["mode"] == "pm" and m.from_user.id not in ADMINS
+                and not (m.text or "").startswith("/"))
 
 
-@Client.on_message(filters.private & filters.create(waiting), group=-1)
+@Client.on_message(filters.private & filters.create(waiting), group=3)
 async def premium_input(_, m):
-    await read_input(m)
-    raise StopPropagation
+    await safe_input(m)
+
+
+async def safe_input(m):
+    try:
+        await read_input(m)
+    except Exception as e:
+        print("premium input:", repr(e))
+        await m.reply(f"Error: {type(e).__name__}: {str(e)[:200]}", parse_mode=None)
 
 
 async def read_input(m):
