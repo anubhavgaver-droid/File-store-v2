@@ -1,9 +1,10 @@
 from pyrogram import Client, filters, enums
-import re
+import asyncio, re
+from client import app
 from config import ADMINS
 from database import db, DEFAULTS, cfg, set_cfg
-from helpers.utils import sc
-from helpers.panel import panel_kb, stats_text
+from helpers.utils import sc, safe
+from helpers.panel import stats_text, render, PAGE
 from helpers.state import state
 
 admin = filters.private & filters.user(ADMINS)
@@ -37,6 +38,12 @@ async def manage(_, m):
         return await m.reply(sc("Updated."))
 
 
+def channel_id(m):
+    if m.forward_from_chat:
+        return m.forward_from_chat.id
+    return int((m.text or "").strip())
+
+
 @Client.on_message(admin & ~filters.regex(r"^/"), group=2)
 async def setting_input(_, m):
     uid = m.from_user.id
@@ -44,21 +51,60 @@ async def setting_input(_, m):
     if not st or st["mode"] != "set":
         return
     key, text = st["key"], (m.text or "").strip()
+    off = text.lower() == "off"
     try:
-        if text.lower() == "off":
-            val = DEFAULTS[key]
-        elif key.startswith("img_"):
-            val = m.photo.file_id
-        elif key == "fsub":
-            val = [int(x) for x in text.split()]
-        elif isinstance(DEFAULTS[key], int):
-            val = int(text)
-            if val < 0:
+        if key == "bc":
+            state.pop(uid)
+            ok = fail = 0
+            async for u in db.users.find({"banned": {"$ne": True}}):
+                try:
+                    await safe(m.copy, u["_id"])
+                    ok += 1
+                except Exception:
+                    fail += 1
+                await asyncio.sleep(0.05)
+            await m.reply(sc("Sent: {a}\nFailed: {b}").format(a=ok, b=fail))
+        elif key == "t_add":
+            if "name" not in st:
+                if not text:
+                    raise ValueError
+                st["name"] = text
+                return await m.reply(sc("Now send the channel id or forward a post from it."))
+            if "chat" not in st:
+                chat = channel_id(m)
+                await app.get_chat(chat)
+                st["chat"] = chat
+                return await m.reply(sc("Send the poster photo, or send skip."))
+            data = {"name": st["name"], "chat": st["chat"]}
+            if m.photo:
+                data["photo"] = m.photo.file_id
+            elif text.lower() != "skip":
                 raise ValueError
+            await db.targets.update_one({"_id": st["name"].casefold()}, {"$set": data}, upsert=True)
+        elif key == "fsub_add":
+            chat = channel_id(m)
+            await app.create_chat_invite_link(chat)  # fails if the bot is not admin
+            old = (await cfg())["fsub"]
+            if chat not in old:
+                await set_cfg("fsub", old + [chat])
         else:
-            val = text.removeprefix("https://").strip("/") if key == "short_domain" else text
-    except (ValueError, AttributeError):
-        return await m.reply(sc("Invalid value, send again or /cancel"))
-    await set_cfg(key, val)
-    state.pop(uid)
-    return await m.reply(sc("Saved."), reply_markup=panel_kb(await cfg()))
+            if off:
+                val = DEFAULTS[key]
+            elif key.startswith("img_"):
+                val = m.photo.file_id
+            elif key == "log_channel":
+                val = channel_id(m)
+            elif isinstance(DEFAULTS[key], int):
+                val = int(text)
+                if val < 0:
+                    raise ValueError
+            elif not text:
+                raise ValueError
+            else:
+                val = text.removeprefix("https://").strip("/") if key == "short_domain" else text
+            await set_cfg(key, val)
+    except Exception as e:
+        return await m.reply(sc("Not saved, send again or /cancel") + f" ({type(e).__name__})")
+    state.pop(uid, None)
+    page, kb = await render(PAGE[key])
+    await m.reply(page, reply_markup=kb)
