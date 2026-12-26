@@ -8,7 +8,7 @@ from helpers.utils import sc, btn
 # which panel page each typed setting returns to
 PAGE = dict(short_domain="verify", short_api="verify", tutorial="verify", min_wait="verify",
             t1="verify", t2="verify", t3="verify", img_verify="verify", img_fsub="fsub",
-            fsub_add="fsub", t_add="story", auto_delete="files", log_channel="other",
+            fsub_add="fsub", t_add="story", auto_delete="files", sponsor="files", log_channel="other",
             img_start="other", img_about="other", bc="main")
 
 
@@ -80,6 +80,7 @@ async def render(page):
     elif page == "files":
         title = "File settings"
         rows = [[btn(f"Auto delete: {s['auto_delete']}m", "e:auto_delete")],
+                [btn(f"Sponsor channel {mark(s['sponsor'])}", "e:sponsor")],
                 [btn(f"Protect content {onoff(s['protect'])}", "g:protect:files")],
                 [btn(f"Auto link {onoff(s['auto_link'])}", "g:auto_link:files")]]
     elif page == "other":

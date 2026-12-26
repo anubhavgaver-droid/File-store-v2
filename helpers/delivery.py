@@ -7,6 +7,9 @@ from helpers.utils import sc, btn, safe, send_page
 from helpers.links import decode
 from helpers.force_sub import missing_channels, invite
 from helpers.verify import ask_verify
+from helpers.state import running
+
+tasks = set()
 
 
 async def delete_later(chat, ids, seconds):
@@ -30,14 +33,49 @@ async def deliver(uid, payload):
     if not doc:
         return await app.send_message(uid, sc("Invalid or removed link."))
     sent = []
-    found = []
-    for i in range(0, len(doc["ids"]), 200):
-        found += await safe(app.get_messages, DB_CHANNEL, doc["ids"][i:i + 200])
-    for m in found:
-        if not m.empty:
-            c = await safe(m.copy, uid, protect_content=s["protect"])
-            sent.append(c.id)
-    if s["auto_delete"] and sent:
-        note = await app.send_message(uid, sc("These files will be deleted in {m} minutes. Save them.").format(
-            m=s["auto_delete"]))
-        asyncio.create_task(delete_later(uid, sent + [note.id], s["auto_delete"] * 60))
+    if uid in running:
+        return await app.send_message(uid, sc("A delivery is already running. Wait or cancel it."))
+    running[uid] = asyncio.Event()
+    # run in the background so the Cancel button is handled while files are sending
+    task = asyncio.create_task(send_files(uid, doc["ids"], s))
+    tasks.add(task)
+    task.add_done_callback(tasks.discard)
+
+
+def sponsor_rows(s):
+    return [[IB(s["sponsor_name"], url=s["sponsor"])]] if s["sponsor"] else []
+
+
+async def send_files(uid, ids, s):
+    stop, sent, wait = running[uid], [], None
+    try:
+        wait = await app.send_message(
+            uid, sc("<b>Please wait...</b>\n\nSending {n} files.").format(n=len(ids)),
+            reply_markup=IM(sponsor_rows(s) + [[btn("❌ Cancel", "stopdl")]]))
+        for i in range(0, len(ids), 200):
+            if stop.is_set():
+                break
+            for m in await safe(app.get_messages, DB_CHANNEL, ids[i:i + 200]):
+                if stop.is_set():
+                    break
+                if not m.empty:
+                    c = await safe(m.copy, uid, protect_content=s["protect"])
+                    sent.append(c.id)
+        if stop.is_set():
+            await wait.edit_text(sc("Delivery cancelled. {n} files sent.").format(n=len(sent)))
+        else:
+            await wait.delete()
+        if s["auto_delete"] and sent:
+            rows = sponsor_rows(s)
+            note = await app.send_message(
+                uid, sc("These files will be deleted in {m} minutes. Save them.").format(
+                    m=s["auto_delete"]), reply_markup=IM(rows) if rows else None)
+            task = asyncio.create_task(delete_later(uid, sent + [note.id], s["auto_delete"] * 60))
+            tasks.add(task)
+            task.add_done_callback(tasks.discard)
+    except Exception as e:
+        print("delivery:", uid, e)
+        if wait:
+            await wait.edit_text(sc("Delivery failed. Open the link again."))
+    finally:
+        running.pop(uid, None)
