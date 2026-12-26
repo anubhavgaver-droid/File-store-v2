@@ -1,0 +1,23 @@
+PERMANENT LINKS - how they work and how to move to a new bot
+============================================================
+Normal link      https://t.me/<bot>?start=<payload>      dies with the bot.
+Permanent link   <your address>/f/<payload>   or your own format   opens whichever bot you point it to.
+
+Settings (Admin panel -> File settings)
+  Permanent link  ON / OFF.   ON: every new link is shown twice (permanent + bot link) with Copy and Share buttons.
+  Web URL         the address of this server (empty = the Render address).
+  Link format     empty = <Web URL>/f/<payload>.   https://my.page = https://my.page/f/<payload> (your domain forwards /f/* here).
+                  https://my.vercel.app/?p={payload} = a static page (see vercel-redirect/). Placeholders: {payload} {bot} {web}
+  Redirect bot    the bot that permanent links open. Empty = the bot that is running on this server right now.
+  Auto redirect   ON = straight to Telegram. OFF = a page with an "Open in Telegram" button.
+
+IF YOU DELETE THIS BOT AND MAKE A NEW ONE (the old permanent links keep working):
+  1. Create the new bot in BotFather.
+  2. On the SAME server / Render service: change only BOT_TOKEN. Keep MONGO_URL, DB_NAME and DB_CHANNEL as they are.
+  3. Add the new bot as admin to the DB channel (and to your force-subscribe and story channels).
+  4. Old  <address>/f/<payload>  links now open the NEW bot, nothing else to do.
+     (If you set "Redirect bot", change it to the new bot's username.)
+  5. Using a static page on Vercel? Change CONFIG.BOT_USERNAME in index.html and redeploy.
+  The files themselves are not in the bot, they are in the DB channel and in MongoDB, so they stay.
+What does NOT survive: the old  https://t.me/<oldbot>?start=...  links (the old bot is gone),
+and the permanent links if you ALSO change the server address (use your own domain / Vercel page to avoid that).

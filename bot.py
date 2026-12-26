@@ -1,3 +1,4 @@
+import html
 import os
 import re
 from datetime import datetime
@@ -20,14 +21,18 @@ async def open_link(request):
     payload = request.match_info["payload"]
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", payload):
         raise web.HTTPNotFound()
-    if not app.me:
+    s = await cfg()
+    # the bot named in 'Redirect bot', otherwise whichever bot is running now (so a NEW bot on the same server
+    # takes over every old permanent link)
+    bot = (s["perm_bot"] or "").lstrip("@") or (app.me.username if app.me else "")
+    if not bot:
         return web.Response(text="Starting, try again in a few seconds.", status=503)
-    url = f"https://t.me/{app.me.username}?start={payload}"
-    if (await cfg())["redirect"]:
+    url = f"https://t.me/{bot}?start={payload}"
+    if s["redirect"]:
         raise web.HTTPFound(url)
     page = ('<meta name="viewport" content="width=device-width,initial-scale=1">'
             '<body style="font-family:sans-serif;text-align:center;padding-top:30vh">'
-            f'<a href="{url}" style="padding:14px 28px;background:#229ED9;color:#fff;'
+            f'<a href="{html.escape(url)}" style="padding:14px 28px;background:#229ED9;color:#fff;'
             'border-radius:8px;text-decoration:none">Open in Telegram</a></body>')
     return web.Response(text=page, content_type="text/html")
 

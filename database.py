@@ -6,7 +6,7 @@ from config import MONGO_URL
 
 db = AsyncIOMotorClient(MONGO_URL)[os.getenv("DB_NAME", "filestore_x")]
 
-DEFAULTS = dict(fsub=[], permanent=False, redirect=True, web_url="", premium=False, plans=[[7, 29], [30, 99], [90, 249]], upi_id="", upi_name="",
+DEFAULTS = dict(fsub=[], permanent=False, redirect=True, web_url="", perm_format="", perm_bot="", premium=False, plans=[[7, 29], [30, 99], [90, 249]], upi_id="", upi_name="",
                 auto_pay=False, mail_user="", mail_pass="", mail_from="", sponsor="", sponsor_name="", request_mode=True, verify=False, steps=1, t1=360, t2=360, t3=1440, short_domain="",
                 short_api="", tutorial="", min_wait=40, auto_delete=0, protect=False,
                 auto_link=True, post_limit=10, log_channel=0, img_start="",
