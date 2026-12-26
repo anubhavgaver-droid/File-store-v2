@@ -1,43 +1,88 @@
 from pyrogram.types import InlineKeyboardButton as IB, InlineKeyboardMarkup as IM
+
+from client import app
 from config import ADMINS
-from database import db
+from database import db, cfg
 from helpers.utils import sc, btn
 
+# which panel page each typed setting returns to
+PAGE = dict(short_domain="verify", short_api="verify", tutorial="verify", min_wait="verify",
+            t1="verify", t2="verify", t3="verify", img_verify="verify", img_fsub="fsub",
+            fsub_add="fsub", t_add="story", auto_delete="files", log_channel="other",
+            img_start="other", img_about="other", bc="main")
 
-LABELS = dict(verify="Verification", steps="Steps per day", t1="Step 1 access (min)",
-              t2="Step 2 access (min)", t3="Step 3 access (min)", short_domain="Shortener domain",
-              short_api="Shortener API", tutorial="Tutorial link", min_wait="Anti bypass (sec)",
-              auto_delete="Auto delete (min)", protect="Protect content", auto_link="Auto link",
-              post_limit="Buttons per post", fsub="Force sub channels", log_channel="Log channel",
-              img_start="Start image", img_verify="Verify image", img_fsub="Join image",
-              img_about="About image")
 
-def panel_kb(s):
-    rows = []
-    keys = list(LABELS)
-    for i in range(0, len(keys), 2):
-        row = []
-        for k in keys[i:i + 2]:
-            v = s[k]
-            tail = (": on" if v else ": off") if isinstance(v, bool) else (
-                f": {v}" if k in ("steps", "post_limit", "t1", "t2", "t3", "auto_delete", "min_wait") else "")
-            row.append(btn(LABELS[k] + tail, f"set:{k}"))
-        rows.append(row)
-    rows.append([btn("📊 Stats", "stats"), btn("📜 Commands", "cmds"), btn("🔙 Back", "home")])
+def home_kb(uid):
+    rows = [[btn("ℹ️ About", "about"), btn("❓ Help", "help")]]
+    if uid in ADMINS:
+        rows.append([btn("⚙️ Admin panel", "p:main")])
     return IM(rows)
+
+
+def onoff(v):
+    return "✅ on" if v else "❌ off"
+
+
+def mark(v):
+    return "✅ set" if v else "➕ add"
+
 
 async def stats_text():
     return sc("Users: {u}\nLinks: {l}\nStories: {t}").format(
         u=await db.users.count_documents({}), l=await db.links.count_documents({}),
         t=await db.targets.count_documents({}))
 
-ADMIN_HELP = sc("<b>Commands</b>\n\n/genlink - single link\n/batch - first and last message\n"
-                "/custom - add one by one\n/target Name | -100id - story channel (reply to a poster)\n"
-                "/targets - list\n/deltarget Name\n/broadcast - reply to a message\n"
-                "/ban id, /unban id\n/stats\n/cancel")
 
-def home_kb(uid):
-    rows = [[btn("ℹ️ About", "about"), btn("❓ Help", "help")]]
-    if uid in ADMINS:
-        rows.append([btn("⚙️ Admin panel", "panel")])
-    return IM(rows)
+async def stories():
+    return [t async for t in db.targets.find().sort("_id", 1)]
+
+
+async def render(page):
+    s = await cfg()
+    title, rows = "Admin panel", []
+    if page == "main":
+        rows = [[btn("🔐 Verification", "p:verify"), btn("📢 Force subscribe", "p:fsub")],
+                [btn("📚 Story channels", "p:story"), btn("📁 File settings", "p:files")],
+                [btn("📣 Broadcast", "e:bc"), btn("📊 Stats", "p:stats")],
+                [btn("🛠 Other settings", "p:other"), btn("🔙 Back", "home")]]
+    elif page == "verify":
+        title = f"Verification\n\nStatus: {onoff(s['verify'])}\nSteps per day: {s['steps']}"
+        rows = [[btn(f"Verification {onoff(s['verify'])}", "g:verify:verify")],
+                [btn(("✅ " if s["steps"] == n else "") + f"1/{n}", f"n:{n}") for n in (1, 2, 3)],
+                [btn(f"Time {i}: {s[f't{i}']}m", f"e:t{i}") for i in range(1, s["steps"] + 1)],
+                [btn(f"Domain {mark(s['short_domain'])}", "e:short_domain"),
+                 btn(f"API {mark(s['short_api'])}", "e:short_api")],
+                [btn(f"Tutorial {mark(s['tutorial'])}", "e:tutorial"),
+                 btn(f"Anti bypass: {s['min_wait']}s", "e:min_wait")],
+                [btn(f"Image {mark(s['img_verify'])}", "e:img_verify")]]
+    elif page == "fsub":
+        title = f"Force subscribe\n\nChannels: {len(s['fsub'])}"
+        for ch in s["fsub"]:
+            try:
+                name = (await app.get_chat(ch)).title
+            except Exception:
+                name = str(ch)
+            rows.append([btn(f"🗑 {name}", f"df:{ch}")])
+        rows += [[btn("➕ Add channel", "e:fsub_add")],
+                 [btn(f"Request mode {onoff(s['request_mode'])}", "g:request_mode:fsub")],
+                 [btn(f"Join image {mark(s['img_fsub'])}", "e:img_fsub")]]
+    elif page == "story":
+        title = f"Story channels\n\nPress a story to delete it.\nButtons per post: {s['post_limit']}"
+        rows = [[btn(f"🗑 {t['name']}", f"dt:{i}")] for i, t in enumerate(await stories())]
+        rows += [[btn("➕ Add story", "e:t_add")],
+                 [btn(("✅ " if s["post_limit"] == n else "") + f"{n} buttons", f"l:{n}") for n in (5, 10)]]
+    elif page == "files":
+        title = "File settings"
+        rows = [[btn(f"Auto delete: {s['auto_delete']}m", "e:auto_delete")],
+                [btn(f"Protect content {onoff(s['protect'])}", "g:protect:files")],
+                [btn(f"Auto link {onoff(s['auto_link'])}", "g:auto_link:files")]]
+    elif page == "other":
+        title = "Other settings"
+        rows = [[btn(f"Log channel {mark(s['log_channel'])}", "e:log_channel")],
+                [btn(f"Start image {mark(s['img_start'])}", "e:img_start")],
+                [btn(f"About image {mark(s['img_about'])}", "e:img_about")]]
+    elif page == "stats":
+        title = "Stats\n\n" + await stats_text()
+    if page != "main":
+        rows.append([btn("🔙 Back", "p:main")])
+    return f"<b>{sc(title)}</b>", IM(rows)
