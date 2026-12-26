@@ -45,7 +45,7 @@ def paid_amount(text):
     return float(x[1].replace(",", "")) if x else None
 
 
-def _search(user, password, sender, amount, since):
+def _search(user, password, sender, amount, since, until):
     found = []
     box = imaplib.IMAP4_SSL("imap.gmail.com", timeout=30)
     try:
@@ -57,7 +57,7 @@ def _search(user, password, sender, amount, since):
             _, res = box.fetch(num, "(INTERNALDATE BODY.PEEK[])")
             meta, raw = res[0]
             stamp = imaplib.Internaldate2tuple(meta)
-            if not stamp or time.mktime(stamp) < since - 30:
+            if not stamp or not since - 30 <= time.mktime(stamp) <= until:
                 continue
             msg = email.message_from_bytes(raw)
             got = paid_amount(body_text(msg))
@@ -68,8 +68,8 @@ def _search(user, password, sender, amount, since):
     return found
 
 
-async def find_payment(s, amount, since):
-    return await asyncio.to_thread(_search, s["mail_user"], s["mail_pass"], s["mail_from"], amount, since)
+async def find_payment(s, amount, since, until):
+    return await asyncio.to_thread(_search, s["mail_user"], s["mail_pass"], s["mail_from"], amount, since, until)
 
 
 def _login(user, password):
