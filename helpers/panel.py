@@ -54,7 +54,8 @@ async def render(page):
                  btn(f"API {mark(s['short_api'])}", "e:short_api")],
                 [btn(f"Tutorial {mark(s['tutorial'])}", "e:tutorial"),
                  btn(f"Anti bypass: {s['min_wait']}s", "e:min_wait")],
-                [btn(f"Image {mark(s['img_verify'])}", "e:img_verify")]]
+                [btn(f"Image {mark(s['img_verify'])}", "e:img_verify"),
+                 btn("🧪 Test shortener", "test")]]
     elif page == "fsub":
         title = f"Force subscribe\n\nChannels: {len(s['fsub'])}"
         for ch in s["fsub"]:

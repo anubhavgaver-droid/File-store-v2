@@ -1,4 +1,4 @@
-import secrets, time
+import re, secrets, time
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 import aiohttp
@@ -10,8 +10,15 @@ from helpers.utils import sc, btn, log, send_page
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
+def clean_domain(text):
+    """Keep only the host: handles Https://, http://, paths, spaces and hidden characters."""
+    text = re.sub(r"[\s\u200b-\u200f\ufeff]", "", text or "").lower()
+    text = re.sub(r"^[a-z]+:/*", "", text)
+    return re.split(r"[/?#]", text)[0].strip(".")
+
+
 async def shorten(url, s):
-    api = f"https://{s['short_domain']}/api?api={s['short_api']}&url={quote(url, safe='')}"
+    api = f"https://{clean_domain(s['short_domain'])}/api?api={s['short_api'].strip()}&url={quote(url, safe='')}"
     async with aiohttp.ClientSession() as h:
         async with h.get(api, timeout=aiohttp.ClientTimeout(total=20)) as r:
             data = await r.json(content_type=None)
