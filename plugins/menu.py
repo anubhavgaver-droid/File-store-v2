@@ -4,11 +4,11 @@ from pyrogram import Client
 from pyrogram.types import InlineKeyboardMarkup as IM
 
 from config import ADMINS
-from database import cfg, set_cfg
+from database import DEFAULTS, cfg, set_cfg
 from helpers.utils import sc, btn, show, VERSION
 from helpers.panel import render, stories, home_kb, home_text, PAGE
 from helpers.publisher import publish
-from helpers.state import state, auto
+from helpers.state import state, auto, running
 from helpers.verify import shorten, clean_domain
 from database import db
 
@@ -20,6 +20,17 @@ FEATURES = sc("<b>Features</b>\n\n• Single, batch and custom batch links\n• 
               "• Auto delete and content protection\n• Broadcast, stats, ban, logs")
 
 HELP = sc("<b>Help</b>\n\nOpen a file link, join the channels and verify if asked.")
+
+ACCESS = [("5 min", 5), ("10 min", 10), ("30 min", 30), ("1 hour", 60), ("1 day", 1440)]
+PRESETS = dict(
+    t1=ACCESS, t2=ACCESS, t3=ACCESS,
+    auto_delete=[("🚫 Off", 0), ("5 min", 5), ("10 min", 10), ("30 min", 30)],
+    min_wait=[("🚫 Off", 0), ("30 sec", 30), ("40 sec", 40), ("60 sec", 60)])
+LABELS = dict(t1="Step 1 access time", t2="Step 2 access time", t3="Step 3 access time",
+              auto_delete="Auto delete", min_wait="Anti bypass")
+REMOVABLE = ("short_domain", "short_api", "tutorial", "log_channel", "sponsor",
+             "img_start", "img_verify", "img_fsub", "img_about")
+
 
 @Client.on_callback_query()
 async def callbacks(_, q):
@@ -40,6 +51,11 @@ async def callbacks(_, q):
         rows.append([btn("🔙 Back", "about" if d == "features" else "home")])
         image = s["img_about"] if d == "about" else None
         return await show(q, text, IM(rows), image)
+    if d == "stopdl":
+        if uid in running:
+            running[uid].set()
+            return await q.answer(sc("Stopping..."))
+        return await q.answer(sc("Nothing is being sent."))
     if uid not in ADMINS:
         return await q.answer()
     kind, _, arg = d.partition(":")
@@ -81,16 +97,41 @@ async def callbacks(_, q):
         if int(arg) < len(items):
             await db.targets.delete_one({"_id": items[int(arg)]["_id"]})
         return await page("story")
-    if kind == "e":
+    if kind == "v":
+        key, value = arg.split(":")
+        state.pop(uid, None)
+        await set_cfg(key, int(value))
+        return await page(PAGE[key])
+    if kind == "o" and arg in REMOVABLE:
+        state.pop(uid, None)
+        await set_cfg(arg, DEFAULTS[arg])
+        if arg in ("short_domain", "short_api"):
+            await set_cfg("verify", False)  # verification cannot work without them
+        return await page(PAGE[arg])
+    if kind == "e" and arg in PRESETS:
+        state.pop(uid, None)
+        buttons = [btn(("✅ " if s[arg] == v else "") + label, f"v:{arg}:{v}") for label, v in PRESETS[arg]]
+        rows = [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
+        rows.append([btn("✏️ Custom", f"c:{arg}")])
+        rows.append([btn("🔙 Back", "p:" + PAGE[arg])])
+        unit = "seconds" if arg == "min_wait" else "minutes"
+        return await show(q, sc(f"<b>{LABELS[arg]}</b>\n\nNow: {s[arg]} {unit}"), IM(rows))
+    if kind in ("e", "c"):
         state[uid] = {"mode": "set", "key": arg}
         if arg.startswith("img_"):
-            hint = "Send a photo. Send off to remove."
+            hint = "Send a photo."
         elif arg in ("fsub_add", "log_channel"):
             hint = "Send the channel id or forward a post from it."
+        elif arg == "sponsor":
+            hint = "Send the channel link, or Button name | link."
         elif arg == "t_add":
             hint = "Send the story name."
         elif arg == "bc":
             hint = "Send the message to broadcast."
+        elif kind == "c":
+            hint = "Send the number of seconds." if arg == "min_wait" else "Send the number of minutes."
         else:
-            hint = "Send the new value. Send off to reset."
-        return await show(q, sc(hint), IM([[btn("❌ Cancel", "p:" + PAGE[arg])]]))
+            hint = "Send the new value."
+        rows = [[btn("🚫 Off / Remove", f"o:{arg}")]] if arg in REMOVABLE else []
+        rows.append([btn("❌ Cancel", "p:" + PAGE[arg])])
+        return await show(q, sc(hint), IM(rows))

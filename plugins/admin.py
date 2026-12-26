@@ -88,6 +88,18 @@ async def setting_input(_, m):
             old = (await cfg())["fsub"]
             if chat not in old:
                 await set_cfg("fsub", old + [chat])
+        elif key == "sponsor":
+            name, link = "📢 Sponsor", "" if off else text
+            if "|" in link:
+                name, link = (x.strip() for x in link.split("|", 1))
+            if link.startswith("@"):
+                link = "https://t.me/" + link[1:]
+            elif link.startswith("t.me/"):
+                link = "https://" + link
+            if not off and not link.startswith(("https://t.me/", "http://t.me/")):
+                raise ValueError
+            await set_cfg("sponsor", link)
+            await set_cfg("sponsor_name", name)
         else:
             if off:
                 val = DEFAULTS[key]
