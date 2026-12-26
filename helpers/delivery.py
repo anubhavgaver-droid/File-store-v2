@@ -19,6 +19,9 @@ async def delete_later(chat, ids, seconds):
 async def deliver(uid, payload):
     s = await cfg()
     u = await db.users.find_one({"_id": uid}) or {}
+    premium = u.get("premium_until", 0) > time.time()
+    if premium:
+        s = {**s, "fsub": [], "verify": False, "auto_delete": 0, "sponsor": ""}
     missing = await missing_channels(uid, s)
     if missing:
         rows = [[btn(f"📢 Join channel {i}", url=await invite(c))] for i, c in enumerate(missing, 1)]

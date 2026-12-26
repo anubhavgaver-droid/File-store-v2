@@ -14,6 +14,7 @@ PAGE = dict(short_domain="verify", short_api="verify", tutorial="verify", min_wa
 
 def home_kb(uid):
     rows = [[btn("ℹ️ About", "about"), btn("❓ Help", "help")]]
+    rows.append([btn("💎 Premium", "pm:shop")])
     if uid in ADMINS:
         rows.append([btn("⚙️ Admin panel", "p:main")])
     return IM(rows)
@@ -49,7 +50,8 @@ async def render(page):
         rows = [[btn("🔐 Verification", "p:verify"), btn("📢 Force subscribe", "p:fsub")],
                 [btn("📚 Story channels", "p:story"), btn("📁 File settings", "p:files")],
                 [btn("📣 Broadcast", "e:bc"), btn("📊 Stats", "p:stats")],
-                [btn("🛠 Other settings", "p:other"), btn("🔙 Back", "home")]]
+                [btn("💎 Premium", "pm:admin"), btn("🛠 Other settings", "p:other")],
+                [btn("🔙 Back", "home")]]
     elif page == "verify":
         title = f"Verification\n\nStatus: {onoff(s['verify'])}\nSteps per day: {s['steps']}"
         rows = [[btn(f"Verification {onoff(s['verify'])}", "g:verify:verify")],
