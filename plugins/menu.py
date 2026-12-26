@@ -1,3 +1,5 @@
+from html import escape
+
 from pyrogram import Client
 from pyrogram.types import InlineKeyboardMarkup as IM
 
@@ -8,6 +10,7 @@ from helpers.utils import sc, btn, safe, send_page
 from helpers.panel import render, stories, home_kb
 from helpers.publisher import publish
 from helpers.state import state, auto
+from helpers.verify import shorten, clean_domain
 from database import db
 
 VERSION = "1.0.0"
@@ -50,6 +53,13 @@ async def callbacks(_, q):
             s["short_domain"] and s["short_api"]):
         return await q.answer(sc("Add domain and API first."), show_alert=True)
     await q.answer()
+    if kind == "test":
+        host = clean_domain(s["short_domain"])
+        try:
+            result = await shorten("https://t.me", s)
+        except Exception as e:
+            result = f"{type(e).__name__}"
+        return await app.send_message(uid, f"Domain: <code>{escape(host)}</code>\nResult: {escape(result)}")
     if kind == "auto":
         if arg == "yes" and auto.get("confirm"):
             return await publish()

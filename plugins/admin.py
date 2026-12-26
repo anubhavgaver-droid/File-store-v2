@@ -6,6 +6,7 @@ from database import db, DEFAULTS, cfg, set_cfg
 from helpers.utils import sc, safe
 from helpers.panel import stats_text, render, PAGE
 from helpers.state import state
+from helpers.verify import clean_domain
 
 admin = filters.private & filters.user(ADMINS)
 
@@ -101,7 +102,7 @@ async def setting_input(_, m):
             elif not text:
                 raise ValueError
             else:
-                val = text.removeprefix("https://").strip("/") if key == "short_domain" else text
+                val = clean_domain(text) if key == "short_domain" else text
             await set_cfg(key, val)
     except Exception as e:
         return await m.reply(sc("Not saved, send again or /cancel") + f" ({type(e).__name__})")
