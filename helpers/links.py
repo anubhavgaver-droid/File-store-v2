@@ -1,7 +1,7 @@
-import base64, secrets, time
+import base64, os, secrets, time
 from client import app
 from config import DB_CHANNEL
-from database import db
+from database import db, cfg
 from helpers.utils import sc, safe, log
 
 
@@ -15,6 +15,12 @@ async def make_link(ids, notify=True, chat=DB_CHANNEL):
     key = secrets.token_hex(6)
     await db.links.insert_one({"_id": key, "chat": chat, "ids": ids, "at": time.time()})
     link = f"https://t.me/{app.me.username}?start={encode(key)}"
+    s = await cfg()
+    web = (s["web_url"] or os.getenv("RENDER_EXTERNAL_URL", "")).strip().rstrip("/")
+    if s["permanent"] and web:
+        if "://" not in web:
+            web = "https://" + web
+        link = f"{web}/f/{encode(key)}"
     if notify:
         await log(f"{sc('New link')} ({len(ids)}): {link}")
     return link
