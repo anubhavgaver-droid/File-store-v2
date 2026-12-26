@@ -4,7 +4,7 @@ import time
 from config import ADMINS
 from database import db, cfg
 from helpers.utils import sc, btn, log, send_page
-from helpers.panel import home_kb
+from helpers.panel import home_kb, home_text
 from helpers.delivery import deliver
 from helpers.verify import redeem
 
@@ -14,7 +14,9 @@ async def start(_, m):
     uid = m.from_user.id
     new = await db.users.update_one({"_id": uid}, {"$setOnInsert": {"joined": time.time()}}, upsert=True)
     if new.upserted_id:
-        await log(f"New user: {m.from_user.mention} <code>{uid}</code>")
+        user = m.from_user
+        username = f"@{user.username}" if user.username else "none"
+        await log(f"#NewUser\n\nName: {user.mention}\nID: <code>{uid}</code>\nUsername: {username}")
     u = await db.users.find_one({"_id": uid})
     if u.get("banned"):
         return
@@ -24,6 +26,5 @@ async def start(_, m):
         return await redeem(uid, arg[2:], u, s)
     if arg:
         return await deliver(uid, arg)
-    text = sc("<b>Hello {n}!</b>\n\nI store files and share them with a permanent link.").format(
-        n=m.from_user.mention)
+    text = home_text(m.from_user)
     await send_page(uid, s["img_start"], text, home_kb(uid))

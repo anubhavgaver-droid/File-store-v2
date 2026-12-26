@@ -6,7 +6,7 @@ from pyrogram.types import InlineKeyboardMarkup as IM
 from client import app
 from config import DB_CHANNEL
 from database import db
-from helpers.utils import sc, btn
+from helpers.utils import sc, btn, VERSION
 from helpers.publisher import publish
 from helpers.state import auto
 
@@ -30,7 +30,7 @@ async def db_channel(_, m):
     command = text.casefold().strip(" .!/")
     head = HEAD.match(text)
     if command == "status":
-        lines = ["Code version: 1.1"]
+        lines = [f"Code version: {VERSION}"]
         async for s in db.targets.find():
             try:
                 chat = await app.get_chat(s["chat"])
