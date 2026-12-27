@@ -7,6 +7,11 @@ from helpers.utils import sc, safe
 from helpers.panel import stats_text, render, PAGE
 from helpers.state import state
 from helpers.verify import clean_domain
+from helpers.dest import parse_dest
+from helpers.compat import forwarded
+from helpers.utils import btn
+from pyrogram import StopPropagation, enums
+from pyrogram.types import InlineKeyboardMarkup as IM
 
 admin = filters.private & filters.user(ADMINS)
 
@@ -24,13 +29,18 @@ async def manage(_, m):
         r = await db.targets.delete_one({"_id": arg.casefold()})
         return await m.reply(sc("Removed." if r.deleted_count else "Not found."))
     if cmd == "target":
-        x = re.match(r"(.+?)\s*\|\s*(-100\d+)$", arg)
-        if not x:
-            return await m.reply(sc("Use: /target Story Name | -100xxxx"))
-        data = {"name": x[1], "chat": int(x[2])}
+        try:
+            name, where = (p.strip() for p in arg.split("|", 1))
+            chat, topic = parse_dest(where)
+            if not name:
+                raise ValueError
+            chat = (await app.get_chat(chat)).id
+        except Exception:
+            return await m.reply(sc("Use: /target Story Name | -100xxxx or a topic link"))
+        data = {"name": name, "chat": chat, "topic": topic}
         if m.reply_to_message and m.reply_to_message.photo:
             data["photo"] = m.reply_to_message.photo.file_id
-        await db.targets.update_one({"_id": x[1].casefold()}, {"$set": data}, upsert=True)
+        await save_target(data)
         return await m.reply(sc("Target saved."))
     if cmd in ("ban", "unban"):
         if not arg.isdigit():
@@ -39,9 +49,34 @@ async def manage(_, m):
         return await m.reply(sc("Updated."))
 
 
+async def save_target(data):
+    key = data["name"].casefold()
+    old = await db.targets.find_one({"_id": key})
+    if old and (old.get("chat"), old.get("topic")) != (data["chat"], data["topic"]):
+        data["post"] = None  # new destination: never edit the old message id there
+    await db.targets.update_one({"_id": key}, {"$set": data}, upsert=True)
+
+
+HINT = dict(channel="Send the channel id (-100...) or forward a post from it.",
+            group="Send the group id (-100...).",
+            topic="Open the topic, copy the link of any message in it and send it here.")
+
+
+@Client.on_callback_query(filters.regex(r"^tt:") & filters.user(ADMINS), group=-1)
+async def pick_type(_, q):
+    st = state.get(q.from_user.id)
+    if st and st.get("key") == "t_add" and "name" in st and "chat" not in st:
+        st["type"] = q.data.split(":")[1]
+        await q.answer()
+        await q.message.edit_text(sc(HINT[st["type"]] + " /cancel to stop."))
+    else:
+        await q.answer(sc("Start again from Add story."), show_alert=True)
+    raise StopPropagation
+
+
 def channel_id(m):
-    if m.forward_from_chat:
-        return m.forward_from_chat.id
+    if src := forwarded(m):
+        return src[0]
     return int((m.text or "").strip())
 
 
@@ -70,18 +105,31 @@ async def setting_input(_, m):
                 if not text:
                     raise ValueError
                 st["name"] = text
-                return await m.reply(sc("Now send the channel id or forward a post from it."))
+                return await m.reply(sc("Where should it be posted?"), reply_markup=IM([
+                    [btn("📢 Channel", "tt:channel"), btn("👥 Group", "tt:group")],
+                    [btn("🧵 Group topic", "tt:topic")]]))
             if "chat" not in st:
-                chat = channel_id(m)
-                await app.get_chat(chat)
-                st["chat"] = chat
+                kind = st.get("type")
+                if not kind:
+                    return await m.reply(sc("First press Channel, Group or Group topic above."))
+                if (src := forwarded(m)) and kind != "topic":
+                    chat, topic = src[0], None
+                else:
+                    chat, topic = parse_dest(text)
+                if kind == "topic" and not topic:
+                    return await m.reply(sc("Topic not found. Send the topic link."))
+                found = await app.get_chat(chat)
+                is_channel = found.type == enums.ChatType.CHANNEL
+                if is_channel != (kind == "channel"):
+                    return await m.reply(sc("That chat does not match the type you picked."))
+                st["chat"], st["topic"] = found.id, topic if kind == "topic" else None
                 return await m.reply(sc("Send the poster photo, or send skip."))
-            data = {"name": st["name"], "chat": st["chat"]}
+            data = {"name": st["name"], "chat": st["chat"], "topic": st["topic"]}
             if m.photo:
                 data["photo"] = m.photo.file_id
             elif text.lower() != "skip":
                 raise ValueError
-            await db.targets.update_one({"_id": st["name"].casefold()}, {"$set": data}, upsert=True)
+            await save_target(data)
         elif key == "fsub_add":
             chat = channel_id(m)
             await app.create_chat_invite_link(chat)  # fails if the bot is not admin

@@ -1,6 +1,6 @@
 import asyncio, re, unicodedata
 
-from pyrogram import Client, filters
+from pyrogram import Client, filters, enums
 from pyrogram.types import InlineKeyboardMarkup as IM
 
 from client import app
@@ -35,8 +35,11 @@ async def db_channel(_, m):
             try:
                 chat = await app.get_chat(s["chat"])
                 me = await app.get_chat_member(s["chat"], "me")
-                ok = me.privileges and me.privileges.can_post_messages and me.privileges.can_edit_messages
-                lines.append(f"• {s['name']} → {chat.title}: {'OK' if ok else 'give post and edit permission'}")
+                if chat.type == enums.ChatType.CHANNEL:
+                    ok = me.privileges and me.privileges.can_post_messages and me.privileges.can_edit_messages
+                else:  # groups and topics
+                    ok = me.privileges is not None
+                lines.append(f"• {s['name']} → {chat.title}{' (topic ' + str(s['topic']) + ')' if s.get('topic') else ''}: {'OK' if ok else 'make me admin with post and edit permission'}")
             except Exception as e:
                 lines.append(f"• {s['name']} → {s['chat']}: {type(e).__name__}")
         return await m.reply("\n".join(lines))

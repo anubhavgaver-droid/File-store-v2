@@ -1,18 +1,21 @@
 import asyncio, re
 from pyrogram import Client, filters
-from pyrogram.types import ReplyKeyboardMarkup, ReplyKeyboardRemove
+from pyrogram.types import ReplyKeyboardMarkup, ReplyKeyboardRemove, KeyboardButton
 from config import ADMINS, DB_CHANNEL
 from database import cfg
 from helpers.utils import sc, safe
 from helpers.buttons import send_links
 from helpers.links import make_links, store, admin_chat_id, existing
 from helpers.state import state
+from helpers.compat import forwarded
+from helpers.style import color
 from plugins.premium import safe_input
 
 admin = filters.private & filters.user(ADMINS)
 
 
-KB = ReplyKeyboardMarkup([["✅ Done", "❌ Cancel"]], resize_keyboard=True)
+KB = ReplyKeyboardMarkup([[KeyboardButton("✅ Done", **color("success")),
+                           KeyboardButton("❌ Cancel", **color("danger"))]], resize_keyboard=True)
 
 @Client.on_message(filters.command(["genlink", "batch", "custom", "cancel"]) & admin)
 async def modes(_, m):
@@ -27,8 +30,8 @@ async def modes(_, m):
     await m.reply(sc(text), reply_markup=KB if cmd == "custom" else None)
 
 def source(m):
-    if m.forward_from_chat:
-        return m.forward_from_chat.id, m.forward_from_message_id
+    if src := forwarded(m):
+        return src
     x = re.search(r"t\.me/(c/)?([\w]+)/(?:\d+/)?(\d+)", m.text or "")
     if x:
         chat = int("-100" + x[2]) if x[1] else x[2]
@@ -78,10 +81,10 @@ async def inbox(_, m):
         return
     if mode == "genlink" or (await cfg())["auto_link"]:
         state.pop(uid, None)
-        if m.forward_from_chat and m.forward_from_message_id:
+        if (src := forwarded(m)) and src[1]:
             try:  # serve straight from the source channel when possible
-                chat = await admin_chat_id(m.forward_from_chat.id)
-                return await send_links(m, sc("✅ Link ready."), await make_links([m.forward_from_message_id], chat=chat), quote_reply=True)
+                chat = await admin_chat_id(src[0])
+                return await send_links(m, sc("✅ Link ready."), await make_links([src[1]], chat=chat), quote_reply=True)
             except Exception as e:
                 print("source:", e)
         c = await safe(m.copy, DB_CHANNEL)
