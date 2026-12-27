@@ -28,7 +28,7 @@ PRESETS = dict(
     min_wait=[("🚫 Off", 0), ("30 sec", 30), ("40 sec", 40), ("60 sec", 60)])
 LABELS = dict(t1="Step 1 access time", t2="Step 2 access time", t3="Step 3 access time",
               auto_delete="Auto delete", min_wait="Anti bypass")
-REMOVABLE = ("short_domain", "short_api", "tutorial", "log_channel", "sponsor", "web_url", "perm_format", "perm_bot",
+REMOVABLE = ("short_domain", "short_api", "tutorial", "log_channel", "sponsor", "web_url", "perm_bot",
              "img_start", "img_verify", "img_fsub", "img_about")
 
 
@@ -126,9 +126,8 @@ async def callbacks(_, q):
             hint = "Send the channel link, or Button name | link."
         elif arg == "t_add":
             hint = "Send the story name."
-        elif arg == "perm_format":
-            hint = ("Send the permanent link format. A plain address like https://my.page gives https://my.page/f/CODE. "
-                    "Or use placeholders: {payload} {bot} {web}, e.g. https://my.vercel.app/?p={payload}")
+        elif arg == "redirect_timer":
+            hint = "Send the seconds the page waits before opening Telegram (0 = only the button). Used when Auto redirect is OFF."
         elif arg == "perm_bot":
             hint = "Send the bot username (without @). Permanent links will open THIS bot. Off = the bot that is running."
         elif arg == "bc":

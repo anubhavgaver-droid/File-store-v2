@@ -107,10 +107,6 @@ async def setting_input(_, m):
                 val = m.photo.file_id
             elif key == "log_channel":
                 val = channel_id(m)
-            elif key == "perm_format":
-                if not text.startswith(("http://", "https://")):
-                    raise ValueError
-                val = text
             elif key == "perm_bot":
                 val = text.lstrip("@")
                 if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{4,31}", val):
