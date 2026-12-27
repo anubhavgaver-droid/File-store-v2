@@ -127,7 +127,7 @@ async def callbacks(_, q):
         elif arg == "t_add":
             hint = "Send the story name."
         elif arg == "redirect_timer":
-            hint = "Send the seconds the page waits before opening Telegram (0 = only the button). Used when Auto redirect is OFF."
+            hint = "Send the seconds the page counts down before it continues by itself (5 is good). 0 = no page, straight to Telegram. Used when Auto continue is ON."
         elif arg == "perm_bot":
             hint = "Send the bot username (without @). Permanent links will open THIS bot. Off = the bot that is running."
         elif arg == "bc":
