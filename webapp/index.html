@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0d12">
+<title>{{NAME}}</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+background:radial-gradient(1100px 560px at 50% -10%,#16213a 0%,#0b0d12 62%);color:#eef1f6;text-align:center}
+.card{width:100%;max-width:420px;margin:16px;background:#141821;border:1px solid #262d3b;border-radius:22px;padding:28px 24px;box-shadow:0 24px 70px rgba(0,0,0,.4)}
+h1{font-size:20px;margin:0 0 6px}p{color:#9aa4b5;line-height:1.55;margin:6px 0}
+.num{font-size:56px;font-weight:700;margin:14px 0 4px}
+.bar{height:6px;border-radius:6px;background:#262d3b;overflow:hidden;margin:8px 0 16px}
+.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#5aa2ff,#7b5cff);transition:width 1s linear}
+a.btn,button{display:block;width:100%;margin-top:10px;padding:14px 18px;border-radius:14px;font-size:15px;font-weight:600;text-decoration:none;border:0;cursor:pointer;font-family:inherit}
+a.btn{background:linear-gradient(135deg,#2a7fff,#4d6bff);color:#fff}
+button{background:transparent;color:#eef1f6;border:1px solid #262d3b}
+.small{font-size:12.5px;margin-top:14px}.small a{color:#5aa2ff;text-decoration:none}
+</style></head>
+<body><div class="card" id="card" data-url="{{URL}}" data-app="{{APP}}" data-seconds="{{SECONDS}}">
+<h1>Your files are almost ready</h1>
+<p id="status">Tap the button to open Telegram.</p>
+<div class="num" id="num"></div>
+<div class="bar"><i id="bar"></i></div>
+<a class="btn" id="open" href="{{URL}}">Open in Telegram now</a>
+<button id="cancel" type="button" style="display:none">Cancel auto-redirect</button>
+<p class="small">Telegram app not opening? <a href="{{APP}}">Try the app link</a></p>
+</div>
+<script>
+(function () {
+  var card = document.getElementById("card"), $ = function (id) { return document.getElementById(id); };
+  var url = card.getAttribute("data-url");
+  var total = Math.max(0, parseInt(card.getAttribute("data-seconds"), 10) || 0), left = total, paused = false;
+  if (!total) { return; }
+  $("cancel").style.display = "block";
+  function render() {
+    $("num").textContent = left;
+    $("bar").style.width = (left / total) * 100 + "%";
+    $("status").textContent = left > 0 ? "Redirecting in " + left + " second" + (left === 1 ? "" : "s") + "…" : "Opening Telegram…";
+  }
+  render();
+  var timer = setInterval(function () {
+    if (paused) return;
+    left--; render();
+    if (left <= 0) { clearInterval(timer); window.location.href = url; }
+  }, 1000);
+  $("cancel").onclick = function () {
+    paused = !paused;
+    $("cancel").textContent = paused ? "Resume auto-redirect" : "Cancel auto-redirect";
+    if (paused) { $("status").textContent = "Auto-redirect cancelled. Tap the button above."; } else { render(); }
+  };
+})();
+</script></body></html>
