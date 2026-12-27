@@ -29,7 +29,7 @@ def link_text(links, head=""):
     else:
         body = f"<code>{links['direct']}</code>"
         if links["warn"]:
-            body += "\n\n⚠️ Permanent link is ON, but no website link could be made. Set the Web URL or the Link format in File settings."
+            body += "\n\n⚠️ Permanent link is ON, but no website link could be made. Set the Web URL in File settings."
     return (head + "\n\n" if head else "") + body
 
 

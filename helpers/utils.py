@@ -5,7 +5,7 @@ from client import app
 from database import cfg
 
 
-VERSION = "2.0"
+VERSION = "2.2"
 
 SC = str.maketrans("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ")
 

@@ -17,27 +17,12 @@ def web_base(s):
 
 
 def permanent_url(s, payload):
-    """The permanent (website) link, or None when it is OFF or cannot be made.
-
-    'Link format' (File settings) decides the address:
-      empty                      -> <Web URL or Render address>/f/<payload>      (this server, the default)
-      https://my.page            -> https://my.page/f/<payload>                  (your domain forwards /f/* here)
-      text with placeholders     -> {payload} the link data, {bot} bot username, {web} the server address
-                                    e.g. https://my.vercel.app/?p={payload}  (a static page, no server needed)
-    """
+    """The permanent (website) link <Web URL or Render address>/f/<payload>, or None when it is OFF / has no address.
+    The page behind it is built into the bot (webapp/index.html)."""
     if not s["permanent"]:
         return None
-    fmt, web = (s["perm_format"] or "").strip(), web_base(s)
-    if fmt and not fmt.startswith(("http://", "https://")):
-        fmt = ""  # not a web address: ignored
-    if fmt and not any(p in fmt for p in ("{payload}", "{bot}", "{web}")):
-        fmt = fmt.rstrip("/") + "/f/{payload}"
-    if not fmt:
-        fmt = "{web}/f/{payload}"
-    if "{web}" in fmt and not web:
-        return None
-    bot = (s["perm_bot"] or "").lstrip("@") or app.me.username
-    return fmt.replace("{payload}", payload).replace("{bot}", bot).replace("{web}", web)
+    web = web_base(s)
+    return f"{web}/f/{payload}" if web else None
 
 
 async def make_links(ids, notify=True, chat=DB_CHANNEL):
