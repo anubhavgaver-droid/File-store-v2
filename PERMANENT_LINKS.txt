@@ -3,6 +3,7 @@ PERMANENT LINKS - how they work and how to move to a new bot
 Normal link      https://t.me/<bot>?start=<payload>      dies with the bot.
 Permanent link   <your server>/f/<payload>               opens whichever bot you point it to.
 Everything is built into the bot. Nothing to upload to Vercel, Cloudflare or anywhere else.
+With the default settings every permanent link first shows the page for 5 seconds, then opens the bot.
 The page is webapp/index.html (see webapp/README.txt).
 
 Settings (Admin panel -> File settings)
@@ -10,10 +11,13 @@ Settings (Admin panel -> File settings)
                   and the permanent links work. OFF: permanent links show a "switched off" page.
   Web URL         the address of this server. Empty = the Render address. A domain of your own that points to this
                   server works too (type it here).
-  Auto redirect   ON = straight to Telegram. OFF = the built-in page with a countdown and an "Open in Telegram" button.
-  Page timer      seconds of that countdown (0 = only the button).
+  Auto continue   ON (default) = the page counts down and continues to Telegram by itself.
+                  OFF = the page waits until the person taps "Continue".
+  Page timer      the countdown seconds (default 5). 0 with Auto continue ON = no page, straight to Telegram.
+  The page: a round progress ring with the seconds in the middle, a Continue button that works at any moment, and a
+  "Stop auto-continue" button.
   Redirect bot    the bot that permanent links open. Empty = the bot that is running on this server right now.
-The server's home page (<your server>/) shows the same page with a button to the bot. /health answers "Bot is running".
+The server's home page (<your server>/) shows the same page with an "Open bot" button (no countdown). /health answers "Bot is running".
 
 IF YOU DELETE THIS BOT AND MAKE A NEW ONE (the old permanent links keep working):
   1. Create the new bot in BotFather.

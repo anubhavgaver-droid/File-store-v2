@@ -17,17 +17,28 @@ async def health(_):
     return web.Response(text="Bot is running")
 
 
+def brand(s):
+    """The name shown on the page: the Redirect bot, otherwise the running bot's name."""
+    if s["perm_bot"]:
+        return "@" + s["perm_bot"].lstrip("@")
+    return app.me.first_name if app.me else "File Store"
+
+
 async def home(_):
-    """The server's front page: the built-in page with a button to the bot."""
+    """The server's front page: the same page, with an 'Open bot' button (no countdown)."""
     s = await cfg()
     bot = (s["perm_bot"] or "").lstrip("@") or (app.me.username if app.me else "")
     if not bot:
         return web.Response(text="Bot is running")
-    return web.Response(text=redirect_page(f"https://t.me/{bot}", f"tg://resolve?domain={bot}", 0), content_type="text/html")
+    page = redirect_page(f"https://t.me/{bot}", f"tg://resolve?domain={bot}", 0, name=brand(s), auto=False,
+                         title="Welcome", sub="Tap the button to open the bot in Telegram.", button="Open bot")
+    return web.Response(text=page, content_type="text/html")
 
 
 async def open_link(request):
-    """Permanent link: opens the bot that is running now. Works only while 'Permanent link' is ON."""
+    """Permanent link: opens the bot that is running now. Works only while 'Permanent link' is ON.
+    Auto continue ON (default): the page counts down 'Page timer' seconds and continues by itself (0 seconds = no page,
+    straight to Telegram). Auto continue OFF: the page waits for the Continue button."""
     payload = request.match_info["payload"]
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", payload):
         raise web.HTTPNotFound()
@@ -39,10 +50,10 @@ async def open_link(request):
     bot = (s["perm_bot"] or "").lstrip("@") or (app.me.username if app.me else "")
     if not bot:
         return web.Response(text="Starting, try again in a few seconds.", status=503)
-    url = f"https://t.me/{bot}?start={payload}"
-    if s["redirect"]:
+    url, secs, auto = f"https://t.me/{bot}?start={payload}", int(s["redirect_timer"] or 0), bool(s["redirect"])
+    if auto and secs == 0:
         raise web.HTTPFound(url)
-    page = redirect_page(url, f"tg://resolve?domain={bot}&start={payload}", s["redirect_timer"])
+    page = redirect_page(url, f"tg://resolve?domain={bot}&start={payload}", secs, name=brand(s), auto=auto)
     return web.Response(text=page, content_type="text/html")
 
 
