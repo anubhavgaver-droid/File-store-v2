@@ -4,50 +4,74 @@
 <meta name="theme-color" content="#0b0d12">
 <title>{{NAME}}</title>
 <style>
-*{box-sizing:border-box}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-background:radial-gradient(1100px 560px at 50% -10%,#16213a 0%,#0b0d12 62%);color:#eef1f6;text-align:center}
-.card{width:100%;max-width:420px;margin:16px;background:#141821;border:1px solid #262d3b;border-radius:22px;padding:28px 24px;box-shadow:0 24px 70px rgba(0,0,0,.4)}
-h1{font-size:20px;margin:0 0 6px}p{color:#9aa4b5;line-height:1.55;margin:6px 0}
-.num{font-size:56px;font-weight:700;margin:14px 0 4px}
-.bar{height:6px;border-radius:6px;background:#262d3b;overflow:hidden;margin:8px 0 16px}
-.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#5aa2ff,#7b5cff);transition:width 1s linear}
-a.btn,button{display:block;width:100%;margin-top:10px;padding:14px 18px;border-radius:14px;font-size:15px;font-weight:600;text-decoration:none;border:0;cursor:pointer;font-family:inherit}
-a.btn{background:linear-gradient(135deg,#2a7fff,#4d6bff);color:#fff}
-button{background:transparent;color:#eef1f6;border:1px solid #262d3b}
-.small{font-size:12.5px;margin-top:14px}.small a{color:#5aa2ff;text-decoration:none}
+background:radial-gradient(900px 520px at 50% -8%,#1b2a52 0%,#0b0d12 60%);color:#eef1f6;text-align:center}
+.card{width:100%;max-width:400px;margin:18px;padding:30px 24px 24px;background:rgba(20,24,33,.92);border:1px solid #262d3b;border-radius:26px;
+box-shadow:0 30px 80px rgba(0,0,0,.45);animation:rise .5s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.brand{display:inline-block;padding:5px 14px;border-radius:999px;background:#1c2333;border:1px solid #2a3350;color:#9db4ff;font-size:12.5px;font-weight:600;letter-spacing:.3px;margin-bottom:22px}
+.ring-wrap{position:relative;width:150px;height:150px;margin:0 auto 22px}
+.ring-wrap svg.ring{width:150px;height:150px;transform:rotate(-90deg)}
+.track{fill:none;stroke:#222a3b;stroke-width:8}
+.prog{fill:none;stroke:url(#g);stroke-width:8;stroke-linecap:round;stroke-dasharray:326.73;stroke-dashoffset:0;transition:stroke-dashoffset 1s linear}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.count{font-size:52px;font-weight:700;line-height:1;background:linear-gradient(135deg,#7fb0ff,#9b7bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.unit{font-size:12px;color:#8e99ad;letter-spacing:1.5px;text-transform:uppercase;margin-top:4px}
+.plane{display:none;width:54px;height:54px;animation:float 2.4s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-5px)}}
+.manual .count,.manual .unit{display:none}.manual .plane{display:block}
+h1{font-size:21px;margin:0 0 8px}
+p{color:#9aa4b5;line-height:1.55;margin:0 0 18px;font-size:14.5px}
+a.btn,button{display:block;width:100%;padding:15px 18px;border-radius:16px;font-size:16px;font-weight:600;text-decoration:none;border:0;cursor:pointer;font-family:inherit}
+a.btn{background:linear-gradient(135deg,#2a7fff,#6a5cff);color:#fff;box-shadow:0 10px 26px rgba(66,98,255,.35);transition:transform .15s}
+a.btn:active{transform:scale(.98)}
+button{margin-top:10px;background:transparent;color:#aeb8ca;border:1px solid #2a3144;font-size:14px;padding:12px}
+.small{font-size:12.5px;margin:16px 0 0}.small a{color:#6fa8ff;text-decoration:none}
 </style></head>
-<body><div class="card" id="card" data-url="{{URL}}" data-app="{{APP}}" data-seconds="{{SECONDS}}">
-<h1>Your files are almost ready</h1>
-<p id="status">Tap the button to open Telegram.</p>
-<div class="num" id="num"></div>
-<div class="bar"><i id="bar"></i></div>
-<a class="btn" id="open" href="{{URL}}">Open in Telegram now</a>
-<button id="cancel" type="button" style="display:none">Cancel auto-redirect</button>
-<p class="small">Telegram app not opening? <a href="{{APP}}">Try the app link</a></p>
+<body><div class="card" id="card" data-url="{{URL}}" data-app="{{APP}}" data-seconds="{{SECONDS}}" data-auto="{{AUTO}}">
+<div class="brand">{{NAME}}</div>
+<div class="ring-wrap">
+  <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5aa2ff"/><stop offset="1" stop-color="#9b6bff"/></linearGradient></defs>
+    <circle class="track" cx="60" cy="60" r="52"/><circle class="prog" id="ring" cx="60" cy="60" r="52"/>
+  </svg>
+  <div class="center">
+    <div class="count" id="num"></div><div class="unit">sec</div>
+    <svg class="plane" viewBox="0 0 24 24" fill="none" stroke="#8fb4ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 3 2.8 10.6c-.8.3-.8 1.4 0 1.7l4.6 1.7 1.8 5.6c.3.8 1.3.9 1.8.2l2.5-3.2 4.6 3.4c.7.5 1.6.1 1.8-.7L22.9 4.4c.2-.9-.6-1.7-1.4-1.4Z"/><path d="m7.4 14 10.4-7.6"/></svg>
+  </div>
+</div>
+<h1>{{TITLE}}</h1>
+<p id="status">{{SUB}}</p>
+<a class="btn" id="go" href="{{URL}}">{{BUTTON}}</a>
+<button id="pause" type="button" style="display:none">Stop auto-continue</button>
+<p class="small">Telegram not opening? <a href="{{APP}}">Try the app link</a></p>
 </div>
 <script>
 (function () {
   var card = document.getElementById("card"), $ = function (id) { return document.getElementById(id); };
   var url = card.getAttribute("data-url");
-  var total = Math.max(0, parseInt(card.getAttribute("data-seconds"), 10) || 0), left = total, paused = false;
-  if (!total) { return; }
-  $("cancel").style.display = "block";
+  var total = Math.max(0, parseInt(card.getAttribute("data-seconds"), 10) || 0);
+  var auto = card.getAttribute("data-auto") === "1" && total > 0;
+  var C = 2 * Math.PI * 52, ring = $("ring"), left = total, paused = false, timer = null;
+  var sub = $("status").textContent;
+  if (!auto) { card.classList.add("manual"); ring.style.strokeDashoffset = "0"; return; }
+  $("pause").style.display = "block";
   function render() {
-    $("num").textContent = left;
-    $("bar").style.width = (left / total) * 100 + "%";
-    $("status").textContent = left > 0 ? "Redirecting in " + left + " second" + (left === 1 ? "" : "s") + "…" : "Opening Telegram…";
+    $("num").textContent = String(left);
+    ring.style.strokeDashoffset = String(C * (1 - left / total));
+    $("status").textContent = left > 0 ? "Continuing in " + left + " second" + (left === 1 ? "" : "s") + "…" : "Opening Telegram…";
   }
   render();
-  var timer = setInterval(function () {
+  timer = setInterval(function () {
     if (paused) return;
     left--; render();
     if (left <= 0) { clearInterval(timer); window.location.href = url; }
   }, 1000);
-  $("cancel").onclick = function () {
+  $("pause").onclick = function () {
     paused = !paused;
-    $("cancel").textContent = paused ? "Resume auto-redirect" : "Cancel auto-redirect";
-    if (paused) { $("status").textContent = "Auto-redirect cancelled. Tap the button above."; } else { render(); }
+    $("pause").textContent = paused ? "Resume auto-continue" : "Stop auto-continue";
+    if (paused) { $("status").textContent = "Auto-continue stopped. Tap Continue when you are ready."; } else { render(); }
   };
 })();
 </script></body></html>
