@@ -1,3 +1,4 @@
+import asyncio
 import html
 import os
 import re
@@ -78,4 +79,6 @@ async def main():
     await runner.cleanup()
 
 
-app.run(main())
+# Kurigram's app.run() takes no coroutine, so run main() on the client's own event loop
+loop = getattr(app, "loop", None) or asyncio.get_event_loop()
+loop.run_until_complete(main())
