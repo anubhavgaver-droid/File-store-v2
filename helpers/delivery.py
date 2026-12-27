@@ -1,6 +1,7 @@
 import asyncio, time
 from pyrogram.types import InlineKeyboardButton as IB, InlineKeyboardMarkup as IM
 from client import app
+from helpers.style import ib
 from config import DB_CHANNEL, ADMINS
 from database import db, cfg
 from helpers.utils import sc, btn, safe, send_page
@@ -46,7 +47,7 @@ async def deliver(uid, payload):
 
 
 def sponsor_rows(s):
-    return [[IB(s["sponsor_name"], url=s["sponsor"])]] if s["sponsor"] else []
+    return [[ib(s["sponsor_name"], "success", url=s["sponsor"])]] if s["sponsor"] else []
 
 
 async def send_files(uid, ids, s, chat=DB_CHANNEL):

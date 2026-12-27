@@ -1,11 +1,13 @@
+import inspect
 import asyncio, re
 from pyrogram.errors import FloodWait
 from pyrogram.types import InlineKeyboardButton as IB, InlineKeyboardMarkup as IM, InputMediaPhoto
 from client import app
+from helpers.style import ib, pick
 from database import cfg
 
 
-VERSION = "2.3"
+VERSION = "2.5"
 
 SC = str.maketrans("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ")
 
@@ -14,7 +16,8 @@ def sc(text):
     return "".join(p if i % 2 else p.translate(SC) for i, p in enumerate(parts))
 
 def btn(text, data=None, url=None):
-    return IB(sc(text), url=url) if url else IB(sc(text), callback_data=data)
+    style = pick(text)  # chosen before the small caps change the letters
+    return ib(sc(text), style, url=url) if url else ib(sc(text), style, callback_data=data)
 
 async def safe(fn, *a, **k):
     while True:
@@ -31,13 +34,19 @@ async def log(text):
         except Exception as e:
             print("log:", e)
 
-async def send_page(chat, image, text, kb=None):
+async def send_page(chat, image, text, kb=None, topic=None):
+    extra = {}
+    if topic:  # post inside that forum topic
+        send = app.send_photo if image else app.send_message
+        name = "message_thread_id" if "message_thread_id" in inspect.signature(send).parameters \
+            else "reply_to_message_id"
+        extra = {name: topic}
     if image:
         try:
-            return await app.send_photo(chat, image, caption=text, reply_markup=kb)
+            return await app.send_photo(chat, image, caption=text, reply_markup=kb, **extra)
         except Exception as e:
             print("image:", e)
-    return await app.send_message(chat, text, reply_markup=kb)
+    return await app.send_message(chat, text, reply_markup=kb, **extra)
 
 
 async def show(q, text, kb, image=None, drop_photo=False):

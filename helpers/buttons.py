@@ -7,6 +7,7 @@ import aiohttp
 from pyrogram.types import InlineKeyboardButton as IB, InlineKeyboardMarkup as IM
 
 from client import app
+from helpers.style import ib
 from helpers.utils import sc
 
 
@@ -35,7 +36,7 @@ def link_text(links, head=""):
 
 def _library_markup(rows):
     """Last resort: the same rows with the copy buttons left out (Share buttons only)."""
-    kept = [[IB(sc(b["text"]), url=b["url"]) for b in row if "url" in b] for row in rows]
+    kept = [[ib(sc(b["text"]), "primary", url=b["url"]) for b in row if "url" in b] for row in rows]
     return IM([r for r in kept if r])
 
 
@@ -44,7 +45,7 @@ def _raw_markup(rows):
     for row in rows:
         r = []
         for b in row:
-            j = {"text": sc(b["text"])}
+            j = {"text": sc(b["text"]), "style": "success" if "copy" in b else "primary"}
             if "copy" in b:
                 j["copy_text"] = {"text": b["copy"][:256]}
             else:
@@ -79,4 +80,7 @@ async def send_links(m, text, links, quote_reply=False):
         return SimpleNamespace(id=res["message_id"])
     except Exception as e:
         print("copy buttons:", e)
-    return await m.reply(text, reply_markup=_library_markup(rows), quote=quote_reply)
+    try:
+        return await m.reply(text, reply_markup=_library_markup(rows), quote=quote_reply)
+    except TypeError:  # newer Kurigram has no quote argument
+        return await m.reply(text, reply_markup=_library_markup(rows))

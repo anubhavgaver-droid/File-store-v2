@@ -1,5 +1,6 @@
 from pyrogram.types import InlineKeyboardButton as IB, InlineKeyboardMarkup as IM
 from client import app
+from helpers.style import ib, random_style
 from config import DB_CHANNEL
 from database import db, cfg
 from helpers.utils import sc, safe, send_page
@@ -27,7 +28,7 @@ async def publish():
     text = f"<b>{t['name']}</b>\n\n" + sc("Episodes: {a}-{b}\nTotal files: {n}").format(
         a=min(x["a"] for x in buttons), b=max(x["b"] for x in buttons),
         n=sum(x["n"] for x in buttons))
-    flat = [IB(f"{x['a']}-{x['b']}", url=x["link"]) for x in buttons]
+    flat = [ib(f"{x['a']}-{x['b']}", random_style(), url=x["link"]) for x in buttons]
     kb = IM([flat[i:i + 2] for i in range(0, len(flat), 2)])
     try:
         if post:
@@ -38,7 +39,7 @@ async def publish():
                 print("edit:", e)
                 post = None
         if not post:
-            post = (await send_page(t["chat"], t.get("photo"), text, kb)).id
+            post = (await send_page(t["chat"], t.get("photo"), text, kb, t.get("topic"))).id
         await db.targets.update_one({"_id": t["_id"]}, {"$set": {"buttons": buttons, "post": post}})
         await app.send_message(DB_CHANNEL, sc("Posted successfully."))
     except Exception as e:
