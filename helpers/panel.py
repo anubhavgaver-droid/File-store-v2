@@ -83,7 +83,7 @@ async def render(page):
         title = "File settings"
         rows = [[btn(f"Auto delete: {s['auto_delete']}m", "e:auto_delete")],
                 [btn(f"Permanent link {onoff(s['permanent'])}", "g:permanent:files")],
-                [btn(f"Auto redirect {onoff(s['redirect'])}", "g:redirect:files")],
+                [btn(f"Auto continue {onoff(s['redirect'])}", "g:redirect:files")],
                 [btn(f"Page timer: {s['redirect_timer']}s", "e:redirect_timer")],
                 [btn(f"Web URL {'✅ custom' if s['web_url'] else '🌐 Render'}", "e:web_url")],
                 [btn(f"Redirect bot {'@' + s['perm_bot'] if s['perm_bot'] else '🤖 running bot'}", "e:perm_bot")],

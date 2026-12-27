@@ -8,16 +8,21 @@ FALLBACK = ('<meta name="viewport" content="width=device-width,initial-scale=1">
             'border-radius:8px;text-decoration:none">Open in Telegram</a></body>')
 
 
-def redirect_page(url, app_url, seconds, name="File Store"):
-    """`seconds` = countdown before Telegram opens by itself (0 = only the button). Everything is escaped."""
+def redirect_page(url, app_url, seconds, name="File Store", auto=True, title="Your files are ready", sub=None, button="Continue"):
+    """The page people see. auto=True: a countdown ring (`seconds`) and it continues by itself; the Continue button
+    works at any time. auto=False (or 0 seconds): no countdown, only the Continue button. Everything is escaped."""
     try:
         with open(TEMPLATE, encoding="utf-8") as f:
             tpl = f.read()
     except OSError:
         tpl = FALLBACK
     seconds = max(0, min(int(seconds or 0), 60))
-    return (tpl.replace("{{URL}}", html.escape(url, quote=True)).replace("{{APP}}", html.escape(app_url, quote=True))
-            .replace("{{SECONDS}}", str(seconds)).replace("{{NAME}}", html.escape(name)))
+    if sub is None:
+        sub = "Opening your files in Telegram." if auto and seconds else "Tap Continue to open your files in Telegram."
+    e = lambda x: html.escape(x, quote=True)  # noqa: E731
+    return (tpl.replace("{{URL}}", e(url)).replace("{{APP}}", e(app_url)).replace("{{SECONDS}}", str(seconds))
+            .replace("{{AUTO}}", "1" if auto and seconds else "0").replace("{{NAME}}", e(name)).replace("{{TITLE}}", e(title))
+            .replace("{{SUB}}", e(sub)).replace("{{BUTTON}}", e(button)))
 
 
 def closed_page(name="File Store"):
